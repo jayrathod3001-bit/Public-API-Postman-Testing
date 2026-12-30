@@ -1,0 +1,222 @@
+{
+  "info": {
+    "name": "Business Weather API - Open-Meteo",
+    "description": "A documented Postman collection demonstrating a free public weather API for business planning. No API key is required for non-commercial use. Flow: (1) find a city, (2) fetch current conditions using coordinates saved from request 1, (3) fetch a 7-day daily forecast.\n\nBusiness use cases: hotels and travel operators can plan guest activities; restaurants can plan outdoor seating; event businesses can assess rain and temperature risks.\n\nAPI provider: Open-Meteo. Documentation: https://open-meteo.com/en/docs and https://open-meteo.com/en/docs/geocoding-api. Please review provider terms/licensing before commercial use.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "geocoding_base_url",
+      "value": "https://geocoding-api.open-meteo.com",
+      "type": "string"
+    },
+    {
+      "key": "weather_base_url",
+      "value": "https://api.open-meteo.com",
+      "type": "string"
+    },
+    {
+      "key": "city",
+      "value": "Rajkot",
+      "type": "string"
+    },
+    {
+      "key": "latitude",
+      "value": "22.3039",
+      "type": "string"
+    },
+    {
+      "key": "longitude",
+      "value": "70.8022",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Search City (Geocoding)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{geocoding_base_url}}/v1/search?name={{city}}&count=1&language=en&format=json",
+          "host": [
+            "{{geocoding_base_url}}"
+          ],
+          "path": [
+            "v1",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "name",
+              "value": "{{city}}",
+              "description": "City or place name to search."
+            },
+            {
+              "key": "count",
+              "value": "1",
+              "description": "Return the top matching result."
+            },
+            {
+              "key": "language",
+              "value": "en"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "description": "PURPOSE: Convert a city name into geographic coordinates.\n\nREQUEST: GET /v1/search with query parameters name, count, language and format. No request body and no authentication are required.\n\nEXPECTED RESPONSE: JSON object containing a results array. Each result may include name, latitude, longitude, country and timezone.\n\nAUTOMATION: The test script saves results[0].latitude and results[0].longitude into collection variables. The next requests use these values automatically.\n\nBUSINESS VALUE: A travel, hotel or restaurant application can accept a city name and look up coordinates before requesting local weather."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Response is JSON', function () { pm.response.to.be.json; });",
+              "const data = pm.response.json();",
+              "pm.test('At least one city result is returned', function () { pm.expect(data.results).to.be.an('array').that.is.not.empty; });",
+              "if (data.results && data.results.length > 0) {",
+              "  pm.collectionVariables.set('latitude', String(data.results[0].latitude));",
+              "  pm.collectionVariables.set('longitude', String(data.results[0].longitude));",
+              "  console.log('Coordinates saved:', data.results[0].latitude, data.results[0].longitude);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Get Current Weather",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{weather_base_url}}/v1/forecast?latitude={{latitude}}&longitude={{longitude}}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,weather_code,wind_speed_10m&timezone=auto",
+          "host": [
+            "{{weather_base_url}}"
+          ],
+          "path": [
+            "v1",
+            "forecast"
+          ],
+          "query": [
+            {
+              "key": "latitude",
+              "value": "{{latitude}}",
+              "description": "Latitude obtained from request 1."
+            },
+            {
+              "key": "longitude",
+              "value": "{{longitude}}",
+              "description": "Longitude obtained from request 1."
+            },
+            {
+              "key": "current",
+              "value": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,weather_code,wind_speed_10m",
+              "description": "Current weather fields to return."
+            },
+            {
+              "key": "timezone",
+              "value": "auto",
+              "description": "Use the location's local timezone."
+            }
+          ]
+        },
+        "description": "PURPOSE: Retrieve current weather conditions for the selected city.\n\nREQUEST: GET /v1/forecast with latitude, longitude, current and timezone query parameters. Coordinates are populated automatically by request 1. No body or authentication is required.\n\nEXPECTED RESPONSE: JSON containing latitude, longitude, timezone and a current object. The current object includes time and the requested weather fields, such as temperature_2m (°C), relative_humidity_2m (%), precipitation (mm) and wind_speed_10m (km/h).\n\nBUSINESS VALUE: Hotels can advise guests, restaurants can decide whether outdoor seating is suitable, and event planners can review current conditions."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Response is JSON', function () { pm.response.to.be.json; });",
+              "const data = pm.response.json();",
+              "pm.test('Current weather object exists', function () { pm.expect(data.current).to.be.an('object'); });",
+              "pm.test('Temperature is returned as a number', function () { pm.expect(data.current.temperature_2m).to.be.a('number'); });",
+              "pm.test('Timezone is returned', function () { pm.expect(data.timezone).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Get 7-Day Forecast",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{weather_base_url}}/v1/forecast?latitude={{latitude}}&longitude={{longitude}}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&forecast_days=7&timezone=auto",
+          "host": [
+            "{{weather_base_url}}"
+          ],
+          "path": [
+            "v1",
+            "forecast"
+          ],
+          "query": [
+            {
+              "key": "latitude",
+              "value": "{{latitude}}"
+            },
+            {
+              "key": "longitude",
+              "value": "{{longitude}}"
+            },
+            {
+              "key": "daily",
+              "value": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max",
+              "description": "Daily weather and planning fields."
+            },
+            {
+              "key": "forecast_days",
+              "value": "7",
+              "description": "Return a 7-day forecast."
+            },
+            {
+              "key": "timezone",
+              "value": "auto"
+            }
+          ]
+        },
+        "description": "PURPOSE: Retrieve a 7-day forecast for business planning.\n\nREQUEST: GET /v1/forecast with coordinates, daily variables, forecast_days=7 and timezone=auto. Coordinates are populated automatically by request 1. No body or authentication is required.\n\nEXPECTED RESPONSE: JSON containing a daily object. Its time array contains forecast dates; corresponding arrays include weather_code, temperature_2m_max (°C), temperature_2m_min (°C), precipitation_probability_max (%), precipitation_sum (mm) and wind_speed_10m_max (km/h). Values at the same array index belong to the same date.\n\nBUSINESS VALUE: Restaurants can plan outdoor seating, hotels and travel operators can plan activities, and event organizers can identify potentially rainy or windy days."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Response is JSON', function () { pm.response.to.be.json; });",
+              "const data = pm.response.json();",
+              "pm.test('Daily forecast object exists', function () { pm.expect(data.daily).to.be.an('object'); });",
+              "pm.test('Seven forecast dates are returned', function () { pm.expect(data.daily.time).to.be.an('array').with.lengthOf(7); });",
+              "pm.test('Maximum temperature data is returned', function () { pm.expect(data.daily.temperature_2m_max).to.be.an('array').with.lengthOf(7); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
